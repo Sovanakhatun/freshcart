@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react"
+import toast from "react-hot-toast"
 import { useAppContext } from "../context/AppContext"
-import { dummyAddress } from "../assets/assets"
-import ProductCategory from "./ProductCategory"
 import { assets } from "../assets/assets"
 
 const Cart = () => {
-    const {products, currency, cartItems , removeFromCart, getCartAmount, updateCartItem, navigate, getCartCount} = useAppContext()
+    const {products, currency, cartItems , removeFromCart, getCartAmount, updateCartItem, navigate, getCartCount, axios, user, setCartItems} = useAppContext()
 
     const [cartArray, setCartArray] = useState([])
-    const [addresses, setAddresses] = useState(dummyAddress)
+    const [addresses, setAddresses] = useState([])
     const [showAddress, setShowAddress] = useState(false)
-    const [selectedAddress, setSelectedAddress] = useState(dummyAddress[0])
+    const [selectedAddress, setSelectedAddress] = useState(null)
     const [paymentOption, setPaymentOption] = useState("COD")
 
     const getCart = ()=>{
@@ -23,8 +22,67 @@ const Cart = () => {
         setCartArray(tempArray)
     }
 
-    const placeOrder = async()=>{
+    const getUserAddress = async ()=>{
+        try {
+            const {data} = await axios.get('/api/address/get');
+            if (data.success){
+                setAddresses(data.addresses)
+                if(data.addresses.length > 0){
+                    setSelectedAddress(data.addresses[0])
+                }
+            }else{
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.message)
+        }
+    }
 
+    const deleteAddress = async (address)=>{
+        if (!window.confirm('Delete this address?')) return
+
+        try {
+            const {data} = await axios.delete(`/api/address/${address._id}`)
+            if (data.success){
+                const remainingAddresses = addresses.filter((item)=>item._id !== address._id)
+                setAddresses(remainingAddresses)
+                if (selectedAddress?._id === address._id){
+                    setSelectedAddress(remainingAddresses[0] || null)
+                }
+                toast.success(data.message)
+            }else{
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
+        }
+    }
+
+    const placeOrder = async()=>{
+        try {
+            if(!selectedAddress){
+                return toast.error("Please select an address")
+            }
+
+            // Place Order with COD
+            if(paymentOption === "COD"){
+                const {data} = await axios.post('/api/order/cod', {
+                    userId: user._id,
+                    items: cartArray.map(item=> ({product: item._id, quantity: item.quantity})),
+                    address: selectedAddress._id
+                })
+
+                if(data.success){
+                    toast.success(data.message)
+                    setCartItems({})
+                    navigate('/my-orders')
+                }else{
+                    toast.error(data.message)
+                }
+            }
+        } catch (error) {
+            toast.error(error.message)
+     }
     }
 
     useEffect(()=>{
@@ -35,6 +93,12 @@ const Cart = () => {
     },[products, cartItems])
 
     
+    useEffect(()=>{
+        if(user){
+            getUserAddress()
+        }
+    },[user])
+
     return products.length > 0 && cartItems ? (
         <div className="flex flex-col md:flex-row mt-16">
             <div className='flex-1 max-w-4xl'>
@@ -99,14 +163,46 @@ const Cart = () => {
                         </button>
                         {showAddress && (
                             <div className="absolute top-12 py-1 bg-white border border-gray-300 text-sm w-full">
-                                { addresses.map((address, index)=>(
-                                    <p onClick={() => { setSelectedAddress(address);setShowAddress(false)}} className="text-gray-500 p-2 hover:bg-gray-100">
-                                    {address.street},{address.city},{address.state},{address.country}
-                                </p>
+                                { addresses.map((address)=>(
+                                    <div key={address._id} className="flex items-center gap-2 p-2 hover:bg-gray-100">
+                                        <button
+                                            type="button"
+                                            onClick={() => { setSelectedAddress(address);setShowAddress(false)}}
+                                            className="flex-1 text-left text-gray-500"
+                                        >
+                                            {address.street}, {address.city}, {address.state}, {address.country}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            title="Edit address"
+                                            aria-label="Edit address"
+                                            onClick={() => navigate('/add-address', {state: {address}})}
+                                            className="p-1 text-gray-500 hover:text-primary"
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true">
+                                                <path d="M12 20h9" />
+                                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                                            </svg>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            title="Delete address"
+                                            aria-label="Delete address"
+                                            onClick={() => deleteAddress(address)}
+                                            className="p-1 text-gray-500 hover:text-red-600"
+                                        >
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4" aria-hidden="true">
+                                                <path d="M3 6h18" />
+                                                <path d="M8 6V4h8v2" />
+                                                <path d="m19 6-1 14H6L5 6" />
+                                                <path d="M10 11v5M14 11v5" />
+                                            </svg>
+                                        </button>
+                                    </div>
                                 ))}
-                                <p onClick={() => navigate("/add-address")} className="text-primary text-center cursor-pointer p-2 hover:bg-primary/10">
+                                <button type="button" onClick={() => navigate("/add-address")} className="w-full text-primary text-center cursor-pointer p-2 hover:bg-primary/10">
                                     Add address
-                                </p>
+                                </button>
                             </div>
                         )}
                     </div>
@@ -123,7 +219,7 @@ const Cart = () => {
 
                 <div className="text-gray-500 mt-4 space-y-2">
                     <p className="flex justify-between">
-                        <span>Price</span><span>{currency}{getCartAmount}</span>
+                        <span>Price</span><span>{currency}{getCartAmount()}</span>
                     </p>
                     <p className="flex justify-between">
                         <span>Shipping Fee</span><span className="text-green-600">Free</span>

@@ -39,10 +39,10 @@ const fetchSeller = async ()=>{
 // Fetch User Auth Status , User Data and Cart Items
 const fetchUser = async ()=>{
   try {
-    const {data} = await axios.get('api/user/is-auth');
+    const {data} = await axios.get('/api/user/is-auth');
     if (data.success){
       setUser(data.user)
-      setCartItems(data.user.cartItems)
+      setCartItems(data.user.cartItems || {})
     }
   } catch (error) {
     setUser(null)
@@ -130,7 +130,28 @@ useEffect(()=>{
     fetchProducts()
 },[])
 
-    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts}
+// Update Database Cart Items
+useEffect(()=>{
+    if (user==null ||!user?._id) return;
+
+    const updateCart = async ()=>{
+        try {
+            const { data } = await axios.post('/api/cart/update', {
+                userId: user._id,
+                cartItems
+            })
+            if (!data.success){
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.message)
+        }
+    }
+
+    updateCart()
+},[cartItems, user])
+
+    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, fetchUser, setCartItems}
 
     return (
     <AppContext.Provider value={value}>

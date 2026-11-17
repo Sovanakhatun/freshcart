@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 
 const Login = () => {
 
-    const {setShowUserLogin, setUser, axios, navigate} = useAppContext()
+    const {setShowUserLogin, setUser, axios, navigate, fetchUser} = useAppContext()
 
     const [state, setState] = React.useState("login");
     const [name, setName] = React.useState("");
@@ -19,8 +19,9 @@ const Login = () => {
             });
             if (data.success){
                 if (state === "register") toast.success(data.message);
-                navigate('/')
                 setUser(data.user)
+                await fetchUser();
+                navigate('/')
                 setShowUserLogin(false)
             }else{
                 toast.error(data.message)

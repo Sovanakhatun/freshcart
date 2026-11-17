@@ -1,10 +1,12 @@
 import express from 'express';
 import authUser from '../middlewares/authUser.js';
-import { addAddress, getAddress } from '../controllers/addressController.js';
+import { addAddress, getAddress, updateAddress, deleteAddress } from '../controllers/addressController.js';
 
 const addressRouter = express.Router();
 
 addressRouter.post('/add', authUser, addAddress);
-addressRouter.post('/get', authUser, getAddress);
+addressRouter.get('/get', authUser, getAddress);
+addressRouter.patch('/:id', authUser, updateAddress);
+addressRouter.delete('/:id', authUser, deleteAddress);
 
 export default addressRouter;
