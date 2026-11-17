@@ -1,5 +1,7 @@
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
+import User from "../models/User.js";
+import { sendOrderConfirmationEmail } from '../configs/mailer.js';
 
 // Place Order COD : /api/order/cod
 export const placeOrderCOD = async (req, res)=>{
@@ -19,13 +21,30 @@ export const placeOrderCOD = async (req, res)=>{
     // Add Tax Charge (2%)
     amount += Math.floor(amount * 0.02);
 
-    await Order.create({
+    const order = await Order.create({
       userId,
       items,
       amount,
       address,
       paymentType: "COD",
     });
+
+    try {
+      const [user, orderWithProducts] = await Promise.all([
+        User.findById(userId).select('name email'),
+        Order.findById(order._id).populate('items.product'),
+      ]);
+
+      if (user?.email && orderWithProducts) {
+        await sendOrderConfirmationEmail({
+          name: user.name,
+          email: user.email,
+          order: orderWithProducts,
+        });
+      }
+    } catch (emailError) {
+      console.error('Order confirmation email failed:', emailError.message);
+    }
 
     return res.json({success: true, message: "Order Placed Successfully" })
   } catch (error) {
