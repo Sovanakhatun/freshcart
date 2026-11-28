@@ -116,6 +116,64 @@ export const isAuth = async (req, res) => {
     }
 }
 
+// Update the authenticated user's profile.
+export const updateProfile = async (req, res) => {
+    try {
+        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+        const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+        if (!name || !email || !email.includes('@')) {
+            return res.json({ success: false, message: 'Name and email are required' });
+        }
+
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        user.name = name;
+        user.email = email;
+        await user.save();
+
+        return res.json({
+            success: true,
+            message: 'Profile updated successfully',
+            user: { _id: user._id, name: user.name, email: user.email, cartItems: user.cartItems || {} },
+        });
+    } catch (error) {
+        const message = error.code === 11000 ? 'That email is already in use' : error.message;
+        return res.json({ success: false, message });
+    }
+}
+
+// Change the authenticated user's password after verifying the current password.
+export const changePassword = async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body || {};
+        if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || !currentPassword || !newPassword) {
+            return res.json({ success: false, message: 'Current and new passwords are required' });
+        }
+        if (newPassword.length < 8) {
+            return res.json({ success: false, message: 'New password must be at least 8 characters' });
+        }
+
+        const user = await User.findById(req.userId);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'User not found' });
+        }
+
+        const currentPasswordMatches = await bcrypt.compare(currentPassword, user.password);
+        if (!currentPasswordMatches) {
+            return res.json({ success: false, message: 'Current password is incorrect' });
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        await user.save();
+        return res.json({ success: true, message: 'Password changed successfully' });
+    } catch (error) {
+        return res.json({ success: false, message: error.message });
+    }
+}
+
 // Logout User : /api/user/logout
 
 export const logout = async (req, res) => {
