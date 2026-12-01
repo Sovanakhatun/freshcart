@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { categories, features, footerLinks } from '../assets/assets'
 import MainBanner from './MainBanner'
 import BottomBanner from './BottomBanner'
@@ -13,6 +13,7 @@ import Navbar from './Navbar'
 import NewsLetter from './NewsLetter'
 import ProductCard from './ProductCard'
 import SellerLogin from './seller/SellerLogin'
+import ProductCategory from '../pages/ProductCategory'
 
 const mocks = vi.hoisted(() => ({
     useAppContext: vi.fn(),
@@ -102,6 +103,25 @@ describe('BestSeller', () => {
         expect(screen.getByAltText('Product available-5')).toBeInTheDocument()
         expect(screen.queryByAltText('Product available-6')).not.toBeInTheDocument()
         expect(screen.queryByAltText('Product unavailable')).not.toBeInTheDocument()
+    })
+})
+
+describe('ProductCategory', () => {
+    it('does not show out-of-stock products', () => {
+        appContext.products = [
+            makeProduct('available-apple', { name: 'Available apple' }),
+            makeProduct('unavailable-apple', { name: 'Out-of-stock apple', inStock: false }),
+        ]
+        render(
+            <MemoryRouter initialEntries={['/products/fruit']}>
+                <Routes>
+                    <Route path="/products/:category" element={<ProductCategory />} />
+                </Routes>
+            </MemoryRouter>
+        )
+
+        expect(screen.getByText('Available apple')).toBeInTheDocument()
+        expect(screen.queryByText('Out-of-stock apple')).not.toBeInTheDocument()
     })
 })
 
