@@ -61,7 +61,9 @@ const fetchUser = async ()=>{
     }
   } catch (error) {
     setUser(null)
-    toast.error(error.message)
+    if (error?.response?.status !== 401) {
+      toast.error(error.message)
+    }
   }
 }
 
