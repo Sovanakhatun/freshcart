@@ -1,29 +1,61 @@
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
+import User from "../models/User.js";
+import Address from "../models/Address.js";
+import { sendOrderConfirmationEmail } from '../configs/mailer.js';
 
 // Place Order COD : /api/order/cod
 export const placeOrderCOD = async (req, res)=>{
   try {
-    const { userId, items, address } = req.body;
-    if(!address || items.length === 0){
+    const userId = req.userId;
+    const { items, address } = req.body || {};
+
+    if (!userId || !address || !Array.isArray(items) || items.length === 0 ||
+      items.some((item) => !item?.product || !Number.isInteger(item.quantity) || item.quantity < 1)) {
       return res.json({success: false, message: "Invalid data"})
     }
-    // Calculate Amount Using Items
-    let amount = await items.reduce(async (acc, item)=>{
+
+    const deliveryAddress = await Address.findOne({_id: address, userId})
+    if (!deliveryAddress) {
+      return res.json({success: false, message: "Invalid delivery address"})
+    }
+
+    let amount = 0
+    for (const item of items) {
       const product = await Product.findById(item.product);
-      return (await acc) + product.offerPrice * item.quantity;
-    }, 0)
+      if (!product) {
+        return res.json({success: false, message: "Product not found"})
+      }
+      amount += product.offerPrice * item.quantity
+    }
 
     // Add Tax Charge (2%)
     amount += Math.floor(amount * 0.02);
 
-    await Order.create({
+    const order = await Order.create({
       userId,
       items,
       amount,
       address,
       paymentType: "COD",
     });
+
+    try {
+      const [user, orderWithProducts] = await Promise.all([
+        User.findById(userId).select('name email'),
+        Order.findById(order._id).populate('items.product'),
+      ]);
+
+      if (user?.email && orderWithProducts) {
+        await sendOrderConfirmationEmail({
+          name: user.name,
+          email: user.email,
+          order: orderWithProducts,
+        });
+      }
+    } catch (emailError) {
+      console.error('Order confirmation email failed:', emailError.message);
+    }
 
     return res.json({success: true, message: "Order Placed Successfully" })
   } catch (error) {
@@ -34,7 +66,11 @@ export const placeOrderCOD = async (req, res)=>{
 // Get Orders by User ID : /api/order/user
 export const getUserOrders = async (req, res)=>{
   try {
-    const { userId } = req.body;
+    const userId = req.userId || req.body?.userId;
+    if (!userId) {
+      return res.json({ success: false, message: "Not Authorized" });
+    }
+
     const orders = await Order.find({
       userId,
       $or: [{paymentType: "COD"}, {isPaid: true}]

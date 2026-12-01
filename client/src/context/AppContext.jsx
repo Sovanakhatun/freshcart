@@ -5,7 +5,19 @@ import toast from "react-hot-toast";
 import axios from 'axios';
 
 axios.defaults.withCredentials = true;
-axios.defaults.baseURL = import.meta.env.VITE_BACKEND_URL;
+const isVercelProduction = import.meta.env.PROD && import.meta.env.BASE_URL === '/'
+let backendURL = import.meta.env.VITE_BACKEND_URL
+const localHosts = ['localhost', '127.0.0.1']
+
+if (import.meta.env.DEV && backendURL && localHosts.includes(window.location.hostname)) {
+    const parsedBackendURL = new URL(backendURL)
+    if (localHosts.includes(parsedBackendURL.hostname)) {
+        parsedBackendURL.hostname = window.location.hostname
+        backendURL = parsedBackendURL.toString().replace(/\/$/, '')
+    }
+}
+
+axios.defaults.baseURL = isVercelProduction ? '' : backendURL;
 
 export const AppContext = createContext();
 
@@ -19,7 +31,10 @@ export const AppContextProvider = ({children})=>{
     const [showUserLogin, setShowUserLogin] = useState(false)
     const [products, setProducts] = useState([])
 
-    const [cartItems, setCartItems] = useState({})
+    const [cartItems, setCartItems] = useState(() => {
+        const savedCart = localStorage.getItem('cartItems')
+        return savedCart ? JSON.parse(savedCart) : {}
+    })
     const [searchQuery, setSearchQuery] = useState({})
 
 // Fetch Seller Status
@@ -39,13 +54,14 @@ const fetchSeller = async ()=>{
 // Fetch User Auth Status , User Data and Cart Items
 const fetchUser = async ()=>{
   try {
-    const {data} = await axios.get('api/user/is-auth');
+    const {data} = await axios.get('/api/user/is-auth');
     if (data.success){
       setUser(data.user)
-      setCartItems(data.user.cartItems)
+      setCartItems(data.user.cartItems || {})
     }
   } catch (error) {
     setUser(null)
+    toast.error(error.message)
   }
 }
 
@@ -100,6 +116,10 @@ const removeFromCart = (itemId)=>{
     setCartItems(cartData)
 
     }
+
+    useEffect(() => {
+        localStorage.setItem('cartItems', JSON.stringify(cartItems))
+    }, [cartItems])
   //Get cart item count
    const getCartCount = ()=>{
     let totalCount = 0;
@@ -114,7 +134,7 @@ const removeFromCart = (itemId)=>{
     let totalAmount = 0;
     for(const items in cartItems){
         let itemInfo = products.find((product)=> product._id === items);
-        if(cartItems[items] > 0){
+        if(cartItems[items] > 0 && itemInfo){
             totalAmount += itemInfo.offerPrice * cartItems[items]
         }
     }
@@ -130,7 +150,28 @@ useEffect(()=>{
     fetchProducts()
 },[])
 
-    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts}
+// Update Database Cart Items
+useEffect(()=>{
+    if (user==null ||!user?._id) return;
+
+    const updateCart = async ()=>{
+        try {
+            const { data } = await axios.post('/api/cart/update', {
+                userId: user._id,
+                cartItems
+            })
+            if (!data.success){
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.message)
+        }
+    }
+
+    updateCart()
+},[cartItems, user])
+
+    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, fetchUser, setCartItems}
 
     return (
     <AppContext.Provider value={value}>

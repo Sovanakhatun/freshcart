@@ -1,46 +1,77 @@
-import React, { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { assets } from '../assets/assets'
-
+import { useAppContext } from '../context/AppContext'
+import toast from 'react-hot-toast'
+import { useLocation } from 'react-router-dom'
 //Input field component
-const InputField = ({type, placeholder, name, handleChange, address})=>(
+const InputField = ({type, placeholder, name, handleChange, address, inputMode, pattern, maxLength, title})=>(
     <input className='w-full px-2 py-2.5 border border-gray-500/30 rounded outline-none text-gray-500 focus:border-priary transition' type={type}
     placeholder={placeholder}
     onChange={handleChange}
     name={name}
     value={address[name]}
+    inputMode={inputMode}
+    pattern={pattern}
+    maxLength={maxLength}
+    title={title}
     required
     />
 )
 const AddAddress = () => {
 
-    const [address, setAddress] = useState({
-        firstName: '',
-        lastName: '',
-        email: '',
-        street:'',
-        city:'',
-        state:'',
-        zipcode:'',
-        country: '',
-        phone: '',
-    })
+    const {axios, user, navigate} = useAppContext();
+    const location = useLocation();
+    const editingAddress = location.state?.address;
+
+    const [address, setAddress] = useState(() => ({
+        firstName: editingAddress?.firstName || '',
+        lastName: editingAddress?.lastName || '',
+        email: editingAddress?.email || '',
+        street: editingAddress?.street || '',
+        city: editingAddress?.city || '',
+        state: editingAddress?.state || '',
+        zipcode: editingAddress?.zipcode || '',
+        country: editingAddress?.country || '',
+        phone: editingAddress?.phone || '',
+    }))
  
     const handleChange = (e)=>{
         const { name, value} = e.target;
+        const numericFields = ['zipcode', 'phone'];
+        const nextValue = numericFields.includes(name) ? value.replace(/\D/g, '') : value;
 
         setAddress((prevAddress)=>({
             ...prevAddress,
-            [name] : value,
+            [name] : nextValue,
         }))
     }
 
     const onSubmitHandler = async (e)=>{
         e.preventDefault();
+        try {
+            const {data} = editingAddress?._id
+                ? await axios.patch(`/api/address/${editingAddress._id}`, {address})
+                : await axios.post('/api/address/add', {address});
+
+            if (data.success){
+                toast.success(data.message)
+                navigate('/cart')
+            }else{
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
+        }
     }
+    useEffect(()=>{
+        if(!user){
+            navigate('/cart')
+        }
+    },[user, navigate])
 
   return (
     <div className='mt-16 pb-16'>
-        <p className='text-2xl md:text-3xl text-gray-500'>Add Shipping <span className='font-semibold text-primary'>Address</span></p>
+        <p className='text-2xl md:text-3xl text-gray-500'>{editingAddress ? 'Edit' : 'Add'} Shipping <span className='font-semibold text-primary'>Address</span></p>
         <div className='flex flex-col-reverse md:flex-row justify-between mt-10'>
             <div className='flex-1 max-w-md'>
                 <form onSubmit={onSubmitHandler} className='space-y-3 mt-16 text-sm'>
@@ -58,14 +89,14 @@ const AddAddress = () => {
                     </div>
 
                     <div className='grid grid-cols-2 gap-4'>
-                        <InputField handleChange={handleChange} address={address} name='zipcode' type='number' placeholder='Zip code' />
+                        <InputField handleChange={handleChange} address={address} name='zipcode' type='text' placeholder='Zip code' inputMode='numeric' pattern='[0-9]{6}' maxLength={6} title='Enter a 6-digit postal code' />
                         <InputField handleChange={handleChange} address={address} name='country' type='text' placeholder='country' />
                     </div>
 
-                        <InputField handleChange={handleChange} address={address} name='phone' type='text' placeholder='phone' />
+                        <InputField handleChange={handleChange} address={address} name='phone' type='tel' placeholder='Mobile number' inputMode='numeric' pattern='[0-9]{10}' maxLength={10} title='Enter a 10-digit mobile number' />
 
                         <button className='w-full mt-6 bg-primary text-while py-3 hover:bg-primary-dull transition cursor-pointer uppercase'>
-                            Save address
+                            {editingAddress ? 'Update address' : 'Save address'}
                         </button>
                     
 

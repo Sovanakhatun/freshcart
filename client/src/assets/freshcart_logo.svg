@@ -1,0 +1,11 @@
+<svg width="240" height="48" viewBox="0 0 240 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <g stroke="#45BF8B" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 8H11L15 29C15.5 31.5 17.5 33 20 33H38"/>
+    <path d="M14 14H43L39 27H17"/>
+    <circle cx="22" cy="39" r="2.5" fill="#45BF8B" stroke="none"/>
+    <circle cx="35" cy="39" r="2.5" fill="#45BF8B" stroke="none"/>
+    <path d="M29 12C28 6 32 3 39 3C38 9 35 12 29 12Z" fill="#45BF8B" stroke="none"/>
+    <path d="M30 12L35 6" stroke="white" stroke-width="1.5"/>
+  </g>
+  <text x="52" y="34" fill="#273142" font-family="Trebuchet MS, sans-serif" font-size="31" font-weight="700">FreshCart</text>
+</svg>
