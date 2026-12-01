@@ -25,6 +25,8 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - run: npm ci
         working-directory: client
       - run: npm run build
