@@ -30,30 +30,30 @@ console.log("Found Product:", product);
    },[product])
 
     return product && (
-        <div className="mt-12">
-            <p>
+        <div className="mt-12 min-w-0">
+            <p className="break-words">
                 <Link to={"/"}>Home</Link> /
                 <Link to={"/products"}> Products</Link> /
                 <Link to={`/products/${product.category.toLowerCase()}`}> {product.category}</Link> /
                 <span className="text-primary"> {product.name}</span>
             </p>
 
-            <div className="flex flex-col md:flex-row gap-16 mt-4">
-                <div className="flex gap-3">
-                    <div className="flex flex-col gap-3">
+            <div className="mt-4 flex min-w-0 flex-col gap-8 md:flex-row md:gap-16">
+                <div className="flex w-full min-w-0 gap-3 md:w-auto">
+                    <div className="flex shrink-0 flex-col gap-3">
                         {product.image.map((image, index) => (
-                            <div key={index} onClick={() => setThumbnail(image)} className="border max-w-24 border-gray-500/30 rounded overflow-hidden cursor-pointer" >
+                            <div key={index} onClick={() => setThumbnail(image)} className="w-16 cursor-pointer overflow-hidden rounded border border-gray-500/30 sm:w-20 md:max-w-24" >
                                 <img src={image} alt={`Thumbnail ${index + 1}`} />
                             </div>
                         ))}
                     </div>
 
-                    <div className="border border-gray-500/30 max-w-100 rounded overflow-hidden">
+                    <div className="aspect-square min-w-0 max-w-[25rem] flex-1 overflow-hidden rounded border border-gray-500/30 md:w-[25rem] md:flex-none">
                         <img src={thumbnail} alt="Selected product" className="w-full h-full object-cover" />
                     </div>
                 </div>
 
-                <div className="text-sm w-full md:w-1/2">
+                <div className="w-full min-w-0 text-sm md:w-1/2">
                     <h1 className="text-3xl font-medium">{product.name}</h1>
 
                     <div className="flex items-center gap-0.5 mt-1">
@@ -77,7 +77,7 @@ console.log("Found Product:", product);
                         ))}
                     </ul>
 
-                    <div className="flex items-center mt-10 gap-4 text-base">
+                    <div className="mt-10 flex flex-wrap items-center gap-3 text-base sm:flex-nowrap sm:gap-4">
                         <button  onClick={()=> addToCart(product._id)}  className="w-full py-3.5 cursor-pointer font-medium bg-gray-100 text-gray-800/80 hover:bg-gray-200 transition" >
                             Add to Cart
                         </button>

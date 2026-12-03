@@ -166,28 +166,28 @@ const Cart = () => {
     },[user])
 
     return products.length > 0 && cartItems ? (
-        <div className="flex flex-col md:flex-row mt-16">
-            <div className='flex-1 max-w-4xl'>
+        <div className="mt-16 flex min-w-0 flex-col gap-8 md:flex-row">
+            <div className='min-w-0 flex-1 max-w-4xl'>
                 <h1 className="text-3xl font-medium mb-6">
                     Shopping Cart <span className="text-sm text-primary">{getCartCount()} Items</span>
                 </h1>
 
-                <div className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 text-base font-medium pb-3">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 pb-3 text-xs font-medium text-gray-500 sm:grid-cols-[2fr_1fr_1fr] sm:text-base">
                     <p className="text-left">Product Details</p>
                     <p className="text-center">Subtotal</p>
                     <p className="text-center">Action</p>
                 </div>
 
                 {cartArray.map((product, index) => (
-                    <div key={index} className="grid grid-cols-[2fr_1fr_1fr] text-gray-500 items-center text-sm md:text-base font-medium pt-3">
-                        <div className="flex items-center md:gap-6 gap-3">
+                    <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 pt-3 text-sm font-medium text-gray-500 sm:grid-cols-[2fr_1fr_1fr] md:text-base">
+                        <div className="flex min-w-0 items-center gap-2 sm:gap-6">
                             <div  onClick={()=>{
                                 navigate(`/products/${product.category.toLowerCase()}/${product._id}`); scrollTo(0,0)
-                            }}className="cursor-pointer w-24 h-24 flex items-center justify-center border border-gray-300 rounded overflow-hidden">
+                            }}className="flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded border border-gray-300 sm:h-24 sm:w-24">
                                 <img className="max-w-full h-full object-cover" src={product.image[0]} alt={product.name} />
                             </div>
-                            <div>
-                                <p className="hidden md:block font-semibold">{product.name}</p>
+                            <div className="min-w-0">
+                                <p className="truncate font-semibold sm:block">{product.name}</p>
                                 <div className="font-normal text-gray-500/70">
                                     <p>Weight: <span>{product.weight || "N/A"}</span></p>
                                     <div className='flex items-center'>
@@ -201,8 +201,8 @@ const Cart = () => {
                                 </div>
                             </div>
                         </div>
-                        <p className="text-center">{currency}{product.offerPrice * product.quantity}</p>
-                        <button onClick = {()=> removeFromCart(product._id)}className="cursor-pointer mx-auto">
+                        <p className="whitespace-nowrap text-center">{currency}{product.offerPrice * product.quantity}</p>
+                        <button onClick = {()=> removeFromCart(product._id)}className="mx-auto cursor-pointer">
                             <img src={assets.remove_icon} alt="remove"
                             className="inline-block w-6 h-6"/>
                         </button>
@@ -216,7 +216,7 @@ const Cart = () => {
 
             </div>
 
-            <div className="max-w-[360px] w-full bg-gray-100/40 p-5 max-md:mt-16 border border-gray-300/70">
+            <div className="w-full max-w-[360px] shrink-0 border border-gray-300/70 bg-gray-100/40 p-5 md:mt-0">
                 <h2 className="text-xl md:text-xl font-medium">Order Summary</h2>
                 <hr className="border-gray-300 my-5" />
 
