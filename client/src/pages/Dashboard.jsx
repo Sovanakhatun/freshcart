@@ -5,7 +5,7 @@ import { assets } from '../assets/assets'
 import { useAppContext } from '../context/AppContext'
 
 const Dashboard = () => {
-    const { user, axios, currency, navigate, setUser, setShowUserLogin } = useAppContext()
+    const { user, axios, currency, navigate, setUser, clearCart, setShowUserLogin } = useAppContext()
     const [searchParams, setSearchParams] = useSearchParams()
     const [orders, setOrders] = useState(null)
     const [profile, setProfile] = useState(null)
@@ -99,6 +99,7 @@ const Dashboard = () => {
         try {
             const { data } = await axios.get('/api/user/logout')
             if (data.success) {
+                clearCart()
                 setUser(null)
                 navigate('/')
             } else {

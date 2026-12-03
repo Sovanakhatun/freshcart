@@ -11,34 +11,40 @@ vi.mock('../context/AppContext', () => ({ useAppContext: mocks.useAppContext }))
 describe('Dashboard', () => {
     const navigate = vi.fn()
     const setUser = vi.fn()
+    const clearCart = vi.fn()
     const post = vi.fn()
+    const get = vi.fn()
 
     beforeEach(() => {
         navigate.mockReset()
         setUser.mockReset()
+        clearCart.mockReset()
         post.mockReset()
+        get.mockReset()
+        get.mockResolvedValue({
+            data: {
+                success: true,
+                orders: [{
+                    _id: 'order-1234567',
+                    amount: 12.5,
+                    status: 'Delivered',
+                    createdAt: '2026-11-18T12:00:00.000Z',
+                    items: [{ product: { name: 'Fresh apples' }, quantity: 2 }],
+                }],
+            },
+        })
         post.mockResolvedValue({ data: { success: true, message: 'Saved', user: { name: 'Taylor Green', email: 'taylor@example.com' } } })
         mocks.useAppContext.mockReturnValue({
             user: { name: 'Taylor Green', email: 'taylor@example.com' },
             axios: {
                 post,
-                get: vi.fn().mockResolvedValue({
-                    data: {
-                        success: true,
-                        orders: [{
-                            _id: 'order-1234567',
-                            amount: 12.5,
-                            status: 'Delivered',
-                            createdAt: '2026-11-18T12:00:00.000Z',
-                            items: [{ product: { name: 'Fresh apples' }, quantity: 2 }],
-                        }],
-                    },
-                }),
+                get,
             },
             currency: '$',
             getCartCount: () => 3,
             navigate,
             setUser,
+            clearCart,
             setShowUserLogin: vi.fn(),
         })
     })
@@ -98,5 +104,16 @@ describe('Dashboard', () => {
         expect(await screen.findByRole('heading', { name: 'My orders' })).toBeInTheDocument()
         expect(screen.getByRole('navigation', { name: 'Account navigation' })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /my orders.*1 orders/i })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it('clears the active cart after a successful logout', async () => {
+        get.mockResolvedValue({ data: { success: true, message: 'Logged Out', orders: [] } })
+        render(<MemoryRouter><Dashboard /></MemoryRouter>)
+
+        await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
+
+        expect(clearCart).toHaveBeenCalledOnce()
+        expect(setUser).toHaveBeenCalledWith(null)
+        expect(navigate).toHaveBeenCalledWith('/')
     })
 })

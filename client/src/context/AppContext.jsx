@@ -119,8 +119,17 @@ const removeFromCart = (itemId)=>{
 
     }
 
+    const clearCart = () => {
+        setCartItems({})
+        localStorage.removeItem('cartItems')
+    }
+
     useEffect(() => {
-        localStorage.setItem('cartItems', JSON.stringify(cartItems))
+        if (Object.keys(cartItems).length === 0) {
+            localStorage.removeItem('cartItems')
+        } else {
+            localStorage.setItem('cartItems', JSON.stringify(cartItems))
+        }
     }, [cartItems])
   //Get cart item count
    const getCartCount = ()=>{
@@ -173,7 +182,7 @@ useEffect(()=>{
     updateCart()
 },[cartItems, user])
 
-    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, fetchUser, setCartItems}
+    const value = {navigate, user, setUser, setIsSeller, isSeller ,showUserLogin, setShowUserLogin, products, setProducts, currency, cartItems, setCartItems, addToCart , updateCartItem,removeFromCart, clearCart ,searchQuery, setSearchQuery, getCartAmount, getCartCount, axios, fetchProducts, fetchUser, setCartItems}
 
     return (
     <AppContext.Provider value={value}>

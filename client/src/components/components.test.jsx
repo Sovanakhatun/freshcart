@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { categories, features, footerLinks } from '../assets/assets'
@@ -11,6 +11,7 @@ import Footer from './Footer'
 import Login from './Login'
 import Navbar from './Navbar'
 import NewsLetter from './NewsLetter'
+import Contact from '../pages/Contact'
 import ProductCard from './ProductCard'
 import SellerLogin from './seller/SellerLogin'
 import ProductCategory from '../pages/ProductCategory'
@@ -49,6 +50,7 @@ beforeEach(() => {
         searchQuery: '',
         navigate: vi.fn(),
         setUser: vi.fn(),
+        clearCart: vi.fn(),
         setIsSeller: vi.fn(),
         setShowUserLogin: vi.fn(),
         setSearchQuery: vi.fn(),
@@ -210,6 +212,71 @@ describe('Navbar', () => {
 
         expect(appContext.setSearchQuery).toHaveBeenLastCalledWith('apple')
     })
+
+    it('opens mobile search and account actions from the top bar', async () => {
+        const user = userEvent.setup()
+        render(<MemoryRouter><Navbar /></MemoryRouter>)
+
+        await user.click(screen.getByRole('button', { name: 'Search products' }))
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Search products' }), { target: { value: 'apple' } })
+        expect(appContext.setSearchQuery).toHaveBeenLastCalledWith('apple')
+
+        await user.click(screen.getByRole('button', { name: 'Sign in or register' }))
+        expect(appContext.setShowUserLogin).toHaveBeenCalledWith(true)
+    })
+
+    it('navigates to Dashboard from the desktop profile icon without a dropdown', async () => {
+        const user = userEvent.setup()
+        appContext.user = { _id: 'user-1' }
+        render(
+            <MemoryRouter>
+                <Navbar />
+                <Routes>
+                    <Route path="/dashboard" element={<p>Dashboard page</p>} />
+                </Routes>
+            </MemoryRouter>
+        )
+
+        const profileLink = screen.getByRole('link', { name: 'Dashboard' })
+        expect(profileLink).toHaveAttribute('href', '/dashboard')
+        expect(screen.queryByText('My Orders')).not.toBeInTheDocument()
+        expect(screen.queryByText('Logout')).not.toBeInTheDocument()
+
+        await user.click(profileLink)
+        expect(screen.getByText('Dashboard page')).toBeInTheDocument()
+    })
+
+    it('shows categorized mobile navigation and closes it after a link is selected', async () => {
+        const user = userEvent.setup()
+        render(<MemoryRouter><Navbar /></MemoryRouter>)
+
+        await user.click(screen.getByRole('button', { name: 'Open menu' }))
+        const menu = screen.getByRole('navigation', { name: 'Mobile navigation' })
+        expect(within(menu).getByRole('heading', { name: 'Shop' })).toBeInTheDocument()
+        expect(within(menu).getByRole('heading', { name: 'Discover' })).toBeInTheDocument()
+        expect(within(menu).getByRole('heading', { name: 'Account' })).toBeInTheDocument()
+        expect(within(menu).getByRole('heading', { name: 'Your cart' })).toBeInTheDocument()
+        expect(within(menu).getByRole('link', { name: 'Fresh Fruits' })).toHaveAttribute('href', '/products/fruits')
+
+        await user.click(within(menu).getByRole('link', { name: 'Fresh Fruits' }))
+        expect(screen.queryByRole('navigation', { name: 'Mobile navigation' })).not.toBeInTheDocument()
+    })
+
+    it('clears the active cart after a successful logout', async () => {
+        const user = userEvent.setup()
+        appContext.user = { _id: 'user-1' }
+        appContext.axios.get.mockResolvedValue({
+            data: { success: true, message: 'Logged Out' },
+        })
+        render(<MemoryRouter><Navbar /></MemoryRouter>)
+
+        await user.click(screen.getByRole('button', { name: 'Open menu' }))
+        await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+        expect(appContext.clearCart).toHaveBeenCalledOnce()
+        expect(appContext.setUser).toHaveBeenCalledWith(null)
+        expect(appContext.navigate).toHaveBeenCalledWith('/')
+    })
 })
 
 describe('NewsLetter', () => {
@@ -219,6 +286,47 @@ describe('NewsLetter', () => {
         expect(screen.getByRole('heading', { name: 'Never Miss a Deal!' })).toBeInTheDocument()
         expect(screen.getByPlaceholderText('Enter your email id')).toBeRequired()
         expect(screen.getByRole('button', { name: 'Subscribe' })).toHaveAttribute('type', 'submit')
+    })
+})
+
+describe('Contact', () => {
+    it('saves a contact message and shows success after submission', async () => {
+        const user = userEvent.setup()
+        appContext.axios.post.mockResolvedValue({
+            data: { success: true, message: 'Your message has been received.' },
+        })
+        render(<MemoryRouter><Contact /></MemoryRouter>)
+
+        await user.type(screen.getByLabelText('Full name'), 'Taylor Green')
+        await user.type(screen.getByLabelText('Email address'), 'taylor@example.com')
+        await user.selectOptions(screen.getByLabelText('What can we help with?'), 'Order support')
+        await user.type(screen.getByLabelText('Your message'), 'I need help with my order.')
+        await user.click(screen.getByRole('button', { name: /send message/i }))
+
+        expect(appContext.axios.post).toHaveBeenCalledWith('/api/contact/message', {
+            name: 'Taylor Green',
+            email: 'taylor@example.com',
+            subject: 'Order support',
+            message: 'I need help with my order.',
+        })
+        expect(mocks.toastSuccess).toHaveBeenCalledWith('Your message has been received.')
+        expect(screen.getByLabelText('Full name')).toHaveValue('')
+    })
+
+    it('shows an error when the contact message cannot be saved', async () => {
+        const user = userEvent.setup()
+        appContext.axios.post.mockRejectedValue({
+            response: { data: { message: 'Unable to send your message right now.' } },
+        })
+        render(<MemoryRouter><Contact /></MemoryRouter>)
+
+        await user.type(screen.getByLabelText('Full name'), 'Taylor Green')
+        await user.type(screen.getByLabelText('Email address'), 'taylor@example.com')
+        await user.selectOptions(screen.getByLabelText('What can we help with?'), 'Order support')
+        await user.type(screen.getByLabelText('Your message'), 'I need help with my order.')
+        await user.click(screen.getByRole('button', { name: /send message/i }))
+
+        expect(mocks.toastError).toHaveBeenCalledWith('Unable to send your message right now.')
     })
 })
 

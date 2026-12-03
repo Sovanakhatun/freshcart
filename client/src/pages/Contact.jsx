@@ -1,24 +1,32 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import { useAppContext } from '../context/AppContext'
 
 const Contact = () => {
+    const { axios } = useAppContext()
     const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const handleChange = (event) => {
         setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
     }
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault()
-        const contactEmail = import.meta.env.VITE_CONTACT_EMAIL
-
-        if (!contactEmail) {
-            toast.error('Message delivery is not configured yet. Please check back soon.')
-            return
+        setIsSubmitting(true)
+        try {
+            const { data } = await axios.post('/api/contact/message', form)
+            if (data.success) {
+                toast.success(data.message)
+                setForm({ name: '', email: '', subject: '', message: '' })
+            } else {
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
+        } finally {
+            setIsSubmitting(false)
         }
-
-        const body = `From: ${form.name} (${form.email})\n\n${form.message}`
-        window.location.href = `mailto:${contactEmail}?subject=${encodeURIComponent(form.subject)}&body=${encodeURIComponent(body)}`
     }
 
     return (
@@ -96,10 +104,11 @@ const Contact = () => {
                         </label>
 
                         <button
-                            className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-3.5 font-medium text-white transition hover:bg-primary-dull focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                            className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-5 py-3.5 font-medium text-white transition hover:bg-primary-dull focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
                             type="submit"
+                            disabled={isSubmitting}
                         >
-                            Send message <span aria-hidden="true">→</span>
+                            {isSubmitting ? 'Sending...' : 'Send message'} <span aria-hidden="true">→</span>
                         </button>
                     </form>
                 </section>
