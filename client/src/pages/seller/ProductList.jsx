@@ -1,20 +1,66 @@
-import React from 'react'
+import { useState } from 'react'
+import toast from 'react-hot-toast'
+import { categories } from '../../assets/assets'
 import { useAppContext } from '../../context/AppContext'
 
 const ProductList = () => {
     const {products, currency, axios, fetchProducts} = useAppContext();
+    const [editingProduct, setEditingProduct] = useState(null)
+    const [isSaving, setIsSaving] = useState(false)
 
     const toggleStock = async (id, inStock)=>{
         try {
             const { data } = await axios.post('/api/product/stock', {id, inStock});
             if (data.success){
-                fetchProducts();
+                await fetchProducts();
                 toast.success(data.message)
             }else{
                 toast.error(data.message)
             }
         } catch (error) {
             toast.error(error.message)
+        }
+    }
+
+    const updateProduct = async (event) => {
+        event.preventDefault()
+        setIsSaving(true)
+        try {
+            const { data } = await axios.post('/api/product/update', {
+                id: editingProduct._id,
+                name: editingProduct.name,
+                description: editingProduct.description.split('\n'),
+                category: editingProduct.category,
+                price: Number(editingProduct.price),
+                offerPrice: Number(editingProduct.offerPrice),
+            })
+            if (data.success) {
+                await fetchProducts()
+                setEditingProduct(null)
+                toast.success(data.message)
+            } else {
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
+        } finally {
+            setIsSaving(false)
+        }
+    }
+
+    const deleteProduct = async (product) => {
+        if (!window.confirm(`Delete "${product.name}"? This action cannot be undone.`)) return
+
+        try {
+            const { data } = await axios.post('/api/product/delete', { id: product._id })
+            if (data.success) {
+                await fetchProducts()
+                toast.success(data.message)
+            } else {
+                toast.error(data.message)
+            }
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message)
         }
     }
     
@@ -31,6 +77,7 @@ const ProductList = () => {
                                 <th className="px-4 py-3 font-semibold truncate">Category</th>
                                 <th className="px-4 py-3 font-semibold truncate hidden md:block">Selling Price</th>
                                 <th className="px-4 py-3 font-semibold truncate">In Stock</th>
+                                <th className="px-4 py-3 font-semibold truncate">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="text-sm text-gray-500">
@@ -51,12 +98,135 @@ const ProductList = () => {
                                             <span className="dot absolute left-1 top-1 w-5 h-5 bg-white rounded-full transition-transform duration-200 ease-in-out peer-checked:translate-x-5"></span>
                                         </label>
                                     </td>
+                                    <td className="px-4 py-3">
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingProduct({
+                                                    ...product,
+                                                    description: Array.isArray(product.description)
+                                                        ? product.description.join('\n')
+                                                        : product.description || '',
+                                                })}
+                                                className="text-blue-600 hover:underline"
+                                                aria-label={`Edit ${product.name}`}
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => deleteProduct(product)}
+                                                className="text-red-600 hover:underline"
+                                                aria-label={`Delete ${product.name}`}
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             </div>
+            {editingProduct && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                    <form
+                        onSubmit={updateProduct}
+                        className="w-full max-w-lg space-y-4 rounded-lg bg-white p-6 shadow-xl"
+                        aria-label="Edit product"
+                    >
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-lg font-semibold">Edit Product</h3>
+                            <button
+                                type="button"
+                                onClick={() => setEditingProduct(null)}
+                                className="text-gray-500 hover:text-gray-800"
+                                aria-label="Close edit form"
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <label className="flex flex-col gap-1">
+                            <span className="font-medium">Product Name</span>
+                            <input
+                                required
+                                value={editingProduct.name}
+                                onChange={(event) => setEditingProduct({ ...editingProduct, name: event.target.value })}
+                                className="rounded border border-gray-300 px-3 py-2"
+                            />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                            <span className="font-medium">Description</span>
+                            <textarea
+                                value={editingProduct.description}
+                                onChange={(event) => setEditingProduct({ ...editingProduct, description: event.target.value })}
+                                rows={4}
+                                className="resize-none rounded border border-gray-300 px-3 py-2"
+                            />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                            <span className="font-medium">Category</span>
+                            <select
+                                required
+                                value={editingProduct.category}
+                                onChange={(event) => setEditingProduct({ ...editingProduct, category: event.target.value })}
+                                className="rounded border border-gray-300 px-3 py-2"
+                            >
+                                <option value="">Select Category</option>
+                                {categories.map((category) => (
+                                    <option key={category.path} value={category.path}>{category.path}</option>
+                                ))}
+                                {!categories.some((category) => category.path === editingProduct.category) && (
+                                    <option value={editingProduct.category}>{editingProduct.category}</option>
+                                )}
+                            </select>
+                        </label>
+                        <div className="flex gap-4">
+                            <label className="flex flex-1 flex-col gap-1">
+                                <span className="font-medium">Product Price</span>
+                                <input
+                                    required
+                                    min="0"
+                                    step="any"
+                                    type="number"
+                                    value={editingProduct.price}
+                                    onChange={(event) => setEditingProduct({ ...editingProduct, price: event.target.value })}
+                                    className="min-w-0 rounded border border-gray-300 px-3 py-2"
+                                />
+                            </label>
+                            <label className="flex flex-1 flex-col gap-1">
+                                <span className="font-medium">Offer Price</span>
+                                <input
+                                    required
+                                    min="0"
+                                    step="any"
+                                    type="number"
+                                    value={editingProduct.offerPrice}
+                                    onChange={(event) => setEditingProduct({ ...editingProduct, offerPrice: event.target.value })}
+                                    className="min-w-0 rounded border border-gray-300 px-3 py-2"
+                                />
+                            </label>
+                        </div>
+                        <div className="flex justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setEditingProduct(null)}
+                                className="rounded border border-gray-300 px-4 py-2"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isSaving}
+                                className="rounded bg-primary px-4 py-2 text-white disabled:opacity-60"
+                            >
+                                {isSaving ? 'Saving...' : 'Save Changes'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </div>
   )
 }

@@ -67,3 +67,41 @@ export const changeStock = async (req, res) => {
     res.json({ success: false, message: error.message })
   }
 }
+
+// Update Product : /api/product/update
+export const updateProduct = async (req, res) => {
+  try {
+    const { id, name, description, category, price, offerPrice } = req.body
+    const product = await Product.findByIdAndUpdate(
+      id,
+      { name, description, category, price, offerPrice },
+      { new: true, runValidators: true }
+    )
+
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" })
+    }
+
+    res.json({ success: true, message: "Product Updated", product })
+  } catch (error) {
+    console.error("Error updating product:", error.message)
+    res.status(500).json({ success: false, message: error.message })
+  }
+}
+
+// Delete Product : /api/product/delete
+export const deleteProduct = async (req, res) => {
+  try {
+    const { id } = req.body
+    const product = await Product.findByIdAndDelete(id)
+
+    if (!product) {
+      return res.status(404).json({ success: false, message: "Product not found" })
+    }
+
+    res.json({ success: true, message: "Product Deleted" })
+  } catch (error) {
+    console.error("Error deleting product:", error.message)
+    res.status(500).json({ success: false, message: error.message })
+  }
+}
