@@ -3,6 +3,18 @@ import toast from "react-hot-toast"
 import { useAppContext } from "../context/AppContext"
 import { assets } from "../assets/assets"
 
+const loadRazorpayCheckout = () => {
+    if (window.Razorpay) return Promise.resolve()
+
+    return new Promise((resolve, reject) => {
+        const script = document.createElement("script")
+        script.src = "https://checkout.razorpay.com/v1/checkout.js"
+        script.onload = () => resolve()
+        script.onerror = () => reject(new Error("Could not load Razorpay Checkout"))
+        document.body.appendChild(script)
+    })
+}
+
 const Cart = () => {
     const {products, currency, cartItems , removeFromCart, getCartAmount, updateCartItem, navigate, getCartCount, axios, user, setShowUserLogin, setCartItems} = useAppContext()
 
@@ -69,24 +81,69 @@ const Cart = () => {
         if (!selectedAddress?._id) {
             return toast.error("Please select an address")
         }
-        if (paymentOption !== "COD") {
-            return toast.error("Online payment is not available yet")
-        }
-
         setIsPlacingOrder(true)
         try {
-            const {data} = await axios.post('/api/order/cod', {
+            const orderData = {
                 items: cartArray.map(item=> ({product: item._id, quantity: item.quantity})),
                 address: selectedAddress._id
-            })
+            }
 
-            if(data.success){
+            if (paymentOption === "COD") {
+                const { data } = await axios.post('/api/order/cod', orderData)
+                if (!data.success) {
+                    return toast.error(data.message)
+                }
+
                 toast.success(data.message)
                 setCartItems({})
                 navigate('/my-orders')
-            }else{
-                toast.error(data.message)
+                return
             }
+
+            const { data } = await axios.post('/api/order/razorpay/order', orderData)
+            if (!data.success) {
+                return toast.error(data.message)
+            }
+
+            await loadRazorpayCheckout()
+            const checkout = new window.Razorpay({
+                key: data.keyId,
+                amount: data.order.amount,
+                currency: data.order.currency,
+                name: "FreshCart",
+                description: "FreshCart order payment",
+                order_id: data.order.id,
+                theme: {
+                    color: "#4fbf8b",
+                },
+                handler: async (paymentResponse) => {
+                    try {
+                        const { data: verification } = await axios.post(
+                            '/api/order/razorpay/verify',
+                            paymentResponse,
+                        )
+                        if (!verification.success) {
+                            throw new Error(verification.message || "Payment verification failed")
+                        }
+
+                        toast.success(verification.message)
+                        setCartItems({})
+                        navigate('/my-orders')
+                    } catch (error) {
+                        toast.error(error.response?.data?.message || error.message)
+                    } finally {
+                        setIsPlacingOrder(false)
+                    }
+                },
+                modal: {
+                    ondismiss: () => setIsPlacingOrder(false),
+                },
+            })
+            checkout.on('payment.failed', (paymentFailure) => {
+                toast.error(paymentFailure.error?.description || "Payment failed")
+                setIsPlacingOrder(false)
+            })
+            checkout.open()
         } catch (error) {
             toast.error(error.response?.data?.message || error.message)
         } finally {
@@ -220,7 +277,7 @@ const Cart = () => {
 
                     <select onChange={e=> setPaymentOption(e.target.value)} className="w-full border border-gray-300 bg-white px-3 py-2 mt-2 outline-none">
                         <option value="COD">Cash On Delivery</option>
-                        <option value="Online" disabled>Online Payment (Coming soon)</option>
+                        <option value="Online">Pay Online with Razorpay</option>
                     </select>
                 </div>
 
